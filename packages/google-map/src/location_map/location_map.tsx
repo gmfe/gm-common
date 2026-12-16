@@ -45,6 +45,11 @@ const GLocationMap: FC<GLocationMapProps> = ({
     lat: defaultLocation?.lat || 39.909187,
   }
 
+  // 提取基本值供 useEffect 依赖使用
+  const defaultLat = defaultLocation?.lat
+  const defaultLng = defaultLocation?.lng
+  const defaultAddress = defaultLocation?.address
+
   const inputRef = useRef<HTMLInputElement>(null)
   const mapRef = useRef<any>(null)
   const debounceSearchRef = useRef<any>(null)
@@ -82,7 +87,8 @@ const GLocationMap: FC<GLocationMapProps> = ({
         },
       )
     }
-  }, [defaultLocation])
+    // 依赖基本值：父组件每次渲染传新对象字面量时，不再重置地图（否则拖动选点会被弹回）
+  }, [defaultLat, defaultLng, defaultAddress])
 
   const onMapLoad = useCallback((map: any) => {
     mapRef.current = map
@@ -141,17 +147,32 @@ const GLocationMap: FC<GLocationMapProps> = ({
   const handleMapDragEng = () => {
     if (mapRef.current) {
       const center = mapRef.current.getCenter()
-      setCenter(center)
+      // 转纯对象，避免 LatLng 实例与普通对象混用
+      setCenter(center.toJSON())
     }
   }
 
   const confirmApi = (e: { preventDefault: () => void }) => {
     e.preventDefault()
     const geocoder = new (window as any).google.maps.Geocoder()
+    // 「确定定位」必须回传坐标给父组件：逆地理成功回传 formatted_address，
+    // 失败或超时也要回传坐标，address 回退输入框当前文本
+    let replied = false
+    const reply = (address: string) => {
+      if (replied) {
+        return
+      }
+      replied = true
+      onLocation({ ...center, address })
+    }
+    const replyTimer = window.setTimeout(() => reply(keywords), 10000)
     geocoder.geocode({ location: center }, (res: any[], status: any) => {
+      window.clearTimeout(replyTimer)
       if (status === 'OK' && res.length) {
-        setCenter(center)
         setKeywords(res[0].formatted_address)
+        reply(res[0].formatted_address)
+      } else {
+        reply(keywords)
       }
     })
     const service = new (window as any).google.maps.places.PlacesService(
