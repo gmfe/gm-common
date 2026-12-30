@@ -11,7 +11,15 @@ interface UsePaginationPaging {
   count?: number
 }
 
-type UsePaginationService<P, D> = UseAsyncService<P, D>
+// run 的调用方可以只传业务参数，或只覆盖部分分页字段。
+interface Params {
+  paging?: PagingReq
+}
+
+// 调用 service 前，usePagination 会补齐分页默认值。
+type UsePaginationRequest<P> = P & { paging: Required<PagingReq> }
+
+type UsePaginationService<P, D> = UseAsyncService<UsePaginationRequest<P>, D>
 
 interface UsePaginationOptions<P, D> extends UseAsyncOptions<P, D> {
   /** 默认 offset 0 limit 10 need_count false */
@@ -23,7 +31,7 @@ interface UsePaginationOptions<P, D> extends UseAsyncOptions<P, D> {
 interface UsePaginationResult<P = any, D = any> {
   data?: D
   /** 返回有 params，带有 paging */
-  params: P
+  params: UsePaginationRequest<P>
   loading: boolean
   error?: Error
 
@@ -44,6 +52,8 @@ interface UsePaginationResult<P = any, D = any> {
 }
 
 export type {
+  Params,
+  UsePaginationRequest,
   UsePaginationService,
   UsePaginationPaging,
   UsePaginationOptions,

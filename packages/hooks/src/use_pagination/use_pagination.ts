@@ -3,6 +3,8 @@ import { useAsync } from '../use_async'
 import useUnmount from '../use_unmount'
 import { useRef } from 'react'
 import {
+  Params,
+  UsePaginationRequest,
   UsePaginationService,
   UsePaginationOptions,
   UsePaginationPaging,
@@ -15,10 +17,6 @@ const DEFAULT_PAGING_REQ = {
   offset: 0,
   limit: 10,
   need_count: false,
-}
-
-interface Params {
-  paging?: PagingReq
 }
 
 interface Data {
@@ -37,7 +35,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
   const paginationKey = '_use_pagination_key_' + options?.paginationKey
   const isUnmounted = useUnmount()
 
-  const defaultPaging = _.merge(
+  const defaultPaging: Required<PagingReq> = _.merge(
     {},
     DEFAULT_PAGING_REQ,
     {
@@ -98,7 +96,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
     },
   })
 
-  const asyncResult = useAsync<P, D>(service, newOptions)
+  const asyncResult = useAsync<UsePaginationRequest<P>, D>(service, newOptions)
 
   const runChangePaging = (pagingReq: PagingReq) => {
     return asyncResult.run(
@@ -114,7 +112,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
 
   // 较为复杂
   const run = (params?: P) => {
-    const newParams: P = Object.assign(
+    const newParams: UsePaginationRequest<P> = Object.assign(
       {},
       isMergeAsyncParams ? asyncResult.params : {},
       params,
