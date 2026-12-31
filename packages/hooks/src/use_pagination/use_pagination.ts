@@ -13,7 +13,7 @@ import {
 import { PagingReq, PagingRes } from '../types'
 import { LocalStorage } from '@gm-common/tool'
 
-const DEFAULT_PAGING_REQ = {
+const DEFAULT_PAGING_REQ: UsePaginationRequest<Params>['paging'] = {
   offset: 0,
   limit: 10,
   need_count: false,
@@ -35,7 +35,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
   const paginationKey = '_use_pagination_key_' + options?.paginationKey
   const isUnmounted = useUnmount()
 
-  const defaultPaging: Required<PagingReq> = _.merge(
+  const defaultPaging = _.merge(
     {},
     DEFAULT_PAGING_REQ,
     {
@@ -44,7 +44,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
         : undefined,
     },
     options?.defaultPaging,
-  )
+  ) as UsePaginationRequest<P>['paging']
 
   // 用 ref 处理，状态的更新 靠 useAsync 更新而跟新
   const refState = useRef<UsePaginationPaging>({
@@ -59,7 +59,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
       ...options?.defaultParams,
       paging: defaultPaging,
     },
-    onBeforeSuccess(resolveData: D, params: P) {
+    onBeforeSuccess(resolveData: D, params: UsePaginationRequest<P>) {
       // 这种从后台回来的数据严谨点，做个 paging 兼容 {}
       if (!resolveData || !resolveData.paging) {
         console.warn('约定页码需要返回 paging')

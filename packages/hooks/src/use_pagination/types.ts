@@ -16,12 +16,22 @@ interface Params {
   paging?: PagingReq
 }
 
-// 调用 service 前，usePagination 会补齐分页默认值。
-type UsePaginationRequest<P> = P & { paging: Required<PagingReq> }
+// run 可能带入扩展字段，但翻页和刷新只重建三个标准字段。
+type PagingExtras<P> = P extends { paging?: infer Fields }
+  ? Partial<Omit<NonNullable<Fields>, keyof PagingReq>>
+  : unknown
+
+type UsePaginationRequest<P> = Omit<P, 'paging'> & {
+  paging: PagingReq &
+    Pick<Required<PagingReq>, 'offset' | 'limit' | 'need_count'> &
+    PagingExtras<P>
+}
 
 type UsePaginationService<P, D> = UseAsyncService<UsePaginationRequest<P>, D>
 
-interface UsePaginationOptions<P, D> extends UseAsyncOptions<P, D> {
+interface UsePaginationOptions<P, D>
+  extends Omit<UseAsyncOptions<UsePaginationRequest<P>, D>, 'defaultParams'> {
+  defaultParams?: P
   /** 默认 offset 0 limit 10 need_count false */
   defaultPaging?: PagingReq
   /** 页码key，目前用来记忆 limit */

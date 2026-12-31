@@ -1,5 +1,10 @@
 // 仅检查类型：tsc -p tests/use_pagination
-import { Params, usePagination, UsePaginationService } from '../../packages/hooks'
+import {
+  Params,
+  usePagination,
+  UsePaginationResult,
+  UsePaginationService,
+} from '../../packages/hooks'
 
 interface PagingParams {
   offset?: number
@@ -43,6 +48,34 @@ page.run({ paging: { limit: 10 } })
 page.run({ sku_id: 'sku', paging: { limit: '10' } })
 // @ts-expect-error 补齐后的 limit 也不能退化为 any
 page.params.paging.limit.toUpperCase()
+
+// 只在类型层检查：输入的 paging 可省略，传入时 sequence 却是必填的。
+type SequenceQuery = {
+  sku_id: string
+  paging?: { limit?: number; sequence: string }
+}
+type SequencePage = UsePaginationResult<SequenceQuery, Result>
+type SequenceService = UsePaginationService<SequenceQuery, Result>
+type ServicePaging = Parameters<SequenceService>[0]['paging']
+type StandardPaging = { offset: number; limit: number; need_count: boolean }
+type NeedsSequence = (p: { paging: { sequence: string } }) => Promise<Result>
+type Check<Expected, Actual extends Expected> = Actual
+
+export type PaginationChecks = [
+  Check<Parameters<SequencePage['run']>[0], { sku_id: string }>,
+  Check<StandardPaging, ServicePaging>,
+  Check<ServicePaging, StandardPaging>,
+  Check<ServicePaging, StandardPaging & { sequence: string }>,
+  Check<string | undefined, ServicePaging['sequence']>,
+  // @ts-expect-error 省略分页、翻页或刷新后，不能直接当作 string 使用
+  Check<string, ServicePaging['sequence']>,
+  // @ts-expect-error 接口不能要求 hook 保证 sequence 一定存在
+  Check<SequenceService, NeedsSequence>,
+  // @ts-expect-error 单独缺少 limit
+  Check<ServicePaging, Omit<StandardPaging, 'limit'>>,
+  // @ts-expect-error 单独缺少 need_count
+  Check<ServicePaging, Omit<StandardPaging, 'need_count'>>,
+]
 
 declare function getWarehouseBatches(
   params: Query & { warehouse: string },
