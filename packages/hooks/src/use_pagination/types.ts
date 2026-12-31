@@ -21,11 +21,15 @@ type PagingExtras<P> = P extends { paging?: infer Fields }
   ? Partial<Omit<NonNullable<Fields>, keyof PagingReq>>
   : unknown
 
-type UsePaginationRequest<P> = Omit<P, 'paging'> & {
-  paging: PagingReq &
-    Pick<Required<PagingReq>, 'offset' | 'limit' | 'need_count'> &
-    PagingExtras<P>
-}
+type PagingRequestShape<P> = PagingReq &
+  Pick<Required<PagingReq>, 'offset' | 'limit' | 'need_count'> &
+  PagingExtras<P>
+
+// 同态映射保留联合分支和索引签名中的显式字段，只替换原 paging 的值类型。
+// 另行要求 paging 必填，兼容输入中未声明 paging 的情况。
+type UsePaginationRequest<P> = {
+  [K in keyof P]: K extends 'paging' ? PagingRequestShape<P> : P[K]
+} & { paging: PagingRequestShape<P> }
 
 type UsePaginationService<P, D> = UseAsyncService<UsePaginationRequest<P>, D>
 

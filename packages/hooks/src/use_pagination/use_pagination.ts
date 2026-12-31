@@ -58,7 +58,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
     defaultParams: {
       ...options?.defaultParams,
       paging: defaultPaging,
-    },
+    } as UsePaginationRequest<P>,
     onBeforeSuccess(resolveData: D, params: UsePaginationRequest<P>) {
       // 这种从后台回来的数据严谨点，做个 paging 兼容 {}
       if (!resolveData || !resolveData.paging) {
@@ -112,7 +112,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
 
   // 较为复杂
   const run = (params?: P) => {
-    const newParams: UsePaginationRequest<P> = Object.assign(
+    const newParams = Object.assign(
       {},
       isMergeAsyncParams ? asyncResult.params : {},
       params,
@@ -124,7 +124,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
           params?.paging, // 传递的分页信息
         ),
       },
-    )
+    ) as UsePaginationRequest<P>
     return asyncResult.run(newParams)
   }
 

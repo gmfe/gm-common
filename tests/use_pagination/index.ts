@@ -82,3 +82,49 @@ declare function getWarehouseBatches(
 ): Promise<Result>
 // @ts-expect-error 接口不能要求 hook 未提供的业务字段
 usePagination<Query, Result>(getWarehouseBatches)
+
+// 用 service 的实际参数类型检查调用，不增加运行时代码。
+type ServiceArg<P> = Parameters<UsePaginationService<P, Result>>[0]
+type ServiceCall<P, Arg extends ServiceArg<P>> = Arg
+type WithPaging = { paging: StandardPaging }
+
+type Sku = { kind: 'sku'; sku_id: string }
+type Warehouse = { kind: 'warehouse'; warehouse_id: string }
+type UnionQuery = (Params & Sku) | (Params & Warehouse)
+type OriginalService = (query: UnionQuery) => Promise<Result>
+type SkuCall = ServiceCall<UnionQuery, Sku & WithPaging>
+type WarehouseCall = ServiceCall<UnionQuery, Warehouse & WithPaging>
+type UnionParams = UsePaginationResult<UnionQuery, Result>['params']
+type SkuParams = Extract<UnionParams, { kind: 'sku' }>
+type WarehouseParams = Extract<UnionParams, { kind: 'warehouse' }>
+
+export type UnionChecks = [
+  Check<UsePaginationService<UnionQuery, Result>, OriginalService>,
+  // @ts-expect-error sku 分支必须有 sku_id
+  ServiceCall<UnionQuery, WithPaging & { kind: 'sku' }>,
+  // @ts-expect-error warehouse 分支必须有 warehouse_id
+  ServiceCall<UnionQuery, WithPaging & { kind: 'warehouse' }>,
+  // 双向检查，避免分支丢失时 Extract 返回 never 也能通过。
+  Check<SkuCall, SkuParams>,
+  Check<SkuParams, SkuCall>,
+  Check<WarehouseCall, WarehouseParams>,
+  Check<WarehouseParams, WarehouseCall>,
+]
+
+interface IndexedQuery extends Params {
+  [key: string]: unknown
+  sku_id: string
+}
+
+export type IndexedChecks = [
+  ServiceCall<IndexedQuery, WithPaging & { sku_id: 'ok' }>,
+  // @ts-expect-error 索引签名不能让 sku_id 变成可选
+  ServiceCall<IndexedQuery, WithPaging>,
+  // @ts-expect-error sku_id 的类型仍是 string 而不是 unknown
+  ServiceCall<IndexedQuery, WithPaging & { sku_id: 123 }>,
+  Check<string, ServiceArg<IndexedQuery>['sku_id']>,
+  Check<ServiceArg<IndexedQuery>['other'], unknown>,
+]
+
+// 即使输入中没有 paging 键，请求也必须包含完整的标准分页字段。
+export type PlainCheck = Check<WithPaging, ServiceArg<{ sku_id: string }>>
