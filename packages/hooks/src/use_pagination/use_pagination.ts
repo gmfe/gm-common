@@ -3,6 +3,8 @@ import { useAsync } from '../use_async'
 import useUnmount from '../use_unmount'
 import { useRef } from 'react'
 import {
+  Params,
+  UsePaginationRequest,
   UsePaginationService,
   UsePaginationOptions,
   UsePaginationPaging,
@@ -11,14 +13,10 @@ import {
 import { PagingReq, PagingRes } from '../types'
 import { LocalStorage } from '@gm-common/tool'
 
-const DEFAULT_PAGING_REQ = {
+const DEFAULT_PAGING_REQ: UsePaginationRequest<Params>['paging'] = {
   offset: 0,
   limit: 10,
   need_count: false,
-}
-
-interface Params {
-  paging?: PagingReq
 }
 
 interface Data {
@@ -46,7 +44,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
         : undefined,
     },
     options?.defaultPaging,
-  )
+  ) as UsePaginationRequest<P>['paging']
 
   // 用 ref 处理，状态的更新 靠 useAsync 更新而跟新
   const refState = useRef<UsePaginationPaging>({
@@ -60,8 +58,8 @@ function usePagination<P extends Params = any, D extends Data = any>(
     defaultParams: {
       ...options?.defaultParams,
       paging: defaultPaging,
-    },
-    onBeforeSuccess(resolveData: D, params: P) {
+    } as UsePaginationRequest<P>,
+    onBeforeSuccess(resolveData: D, params: UsePaginationRequest<P>) {
       // 这种从后台回来的数据严谨点，做个 paging 兼容 {}
       if (!resolveData || !resolveData.paging) {
         console.warn('约定页码需要返回 paging')
@@ -98,7 +96,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
     },
   })
 
-  const asyncResult = useAsync<P, D>(service, newOptions)
+  const asyncResult = useAsync<UsePaginationRequest<P>, D>(service, newOptions)
 
   const runChangePaging = (pagingReq: PagingReq) => {
     return asyncResult.run(
@@ -114,7 +112,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
 
   // 较为复杂
   const run = (params?: P) => {
-    const newParams: P = Object.assign(
+    const newParams = Object.assign(
       {},
       isMergeAsyncParams ? asyncResult.params : {},
       params,
@@ -126,7 +124,7 @@ function usePagination<P extends Params = any, D extends Data = any>(
           params?.paging, // 传递的分页信息
         ),
       },
-    )
+    ) as UsePaginationRequest<P>
     return asyncResult.run(newParams)
   }
 

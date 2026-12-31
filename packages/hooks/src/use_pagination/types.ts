@@ -11,9 +11,31 @@ interface UsePaginationPaging {
   count?: number
 }
 
-type UsePaginationService<P, D> = UseAsyncService<P, D>
+// run 的调用方可以只传业务参数，或只覆盖部分分页字段。
+interface Params {
+  paging?: PagingReq
+}
 
-interface UsePaginationOptions<P, D> extends UseAsyncOptions<P, D> {
+// run 可能带入扩展字段，但翻页和刷新只重建三个标准字段。
+type PagingExtras<P> = P extends { paging?: infer Fields }
+  ? Partial<Omit<NonNullable<Fields>, keyof PagingReq>>
+  : unknown
+
+type PagingRequestShape<P> = PagingReq &
+  Pick<Required<PagingReq>, 'offset' | 'limit' | 'need_count'> &
+  PagingExtras<P>
+
+// 同态映射保留联合分支和索引签名中的显式字段，只替换原 paging 的值类型。
+// 另行要求 paging 必填，兼容输入中未声明 paging 的情况。
+type UsePaginationRequest<P> = {
+  [K in keyof P]: K extends 'paging' ? PagingRequestShape<P> : P[K]
+} & { paging: PagingRequestShape<P> }
+
+type UsePaginationService<P, D> = UseAsyncService<UsePaginationRequest<P>, D>
+
+interface UsePaginationOptions<P, D>
+  extends Omit<UseAsyncOptions<UsePaginationRequest<P>, D>, 'defaultParams'> {
+  defaultParams?: P
   /** 默认 offset 0 limit 10 need_count false */
   defaultPaging?: PagingReq
   /** 页码key，目前用来记忆 limit */
@@ -23,7 +45,7 @@ interface UsePaginationOptions<P, D> extends UseAsyncOptions<P, D> {
 interface UsePaginationResult<P = any, D = any> {
   data?: D
   /** 返回有 params，带有 paging */
-  params: P
+  params: UsePaginationRequest<P>
   loading: boolean
   error?: Error
 
@@ -44,6 +66,8 @@ interface UsePaginationResult<P = any, D = any> {
 }
 
 export type {
+  Params,
+  UsePaginationRequest,
   UsePaginationService,
   UsePaginationPaging,
   UsePaginationOptions,

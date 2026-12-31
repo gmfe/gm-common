@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "es2018",
+    "module": "commonjs",
+    "jsx": "react",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "baseUrl": "../..",
+    "paths": {
+      "@gm-common/tool": ["packages/tool"]
+    }
+  },
+  "files": ["../../global.d.ts", "index.ts"]
+}
